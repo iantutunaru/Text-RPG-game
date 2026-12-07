@@ -4,3 +4,5 @@ server/saves/
 *.log
 .DS_Store
 .env
+.claude/settings.local.json
+.claude/scheduled_tasks.lock
