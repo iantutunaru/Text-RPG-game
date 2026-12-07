@@ -1,226 +1,182 @@
-# Roma — an AI-powered text RPG of Ancient Rome
+<p align="center">
+  <a href="https://youtu.be/Sd06mvBdHYs"><img src="docs/media/banner.png" width="100%" alt="A mosaic of a gladiator charging across the arena, beside a golden eagle in a laurel wreath and the title ROMA. The picture opens a recorded session on YouTube."></a>
+</p>
 
-A web-based text RPG where a local AI model acts as your Game Master. Create a
-character — name, age, ancestry, looks, and backstory — pick one of five paths
-(gladiator, senator, legionary, merchant, freedman) or forge a fully custom one,
-distribute Rome-flavored SPECIAL attributes, and choose special abilities, then
-play out a story in the late Roman Republic. Stats, dice rolls, inventory, combat,
-time, travel, and stamina are all tracked deterministically in code — the AI narrates
-and *proposes* mechanical effects in forced-JSON stages while the engine owns every
-dice roll, coin, and step, so the numbers stay honest. Open a full **character sheet** any time to review
-your tale and manage **equipment** — arms and armor the engine folds into your
-attributes, your defense, and how much you can carry.
+# Roma: a text RPG of ancient Rome, narrated by a local AI
 
-**Runs entirely on your machine. $0 — no API keys, no cloud, no metering.**
+Make a Roman and play their story in the late Republic. Each turn you pick an action from a row of verbs and name
+its target, and an AI model on your own PC tells you what happens. The game's code rolls the dice and keeps every
+number: health, coin, time and the fight.
 
-## Quick start
+**[Watch a 51-second session](https://youtu.be/Sd06mvBdHYs)** (to play it yourself you need Node.js, Ollama and a 5 or 9 GB model
+on your PC: [Run it](#run-it))
 
-Everything is already set up on this machine (Ollama, both models, and `npm install`),
-so each time you want to play:
+<p align="center">
+  <a href="#what-is-in-it">What is in it</a> ·
+  <a href="#how-a-turn-works">How a turn works</a> ·
+  <a href="#built-with-ai">Built with AI</a> ·
+  <a href="#what-was-measured">What was measured</a> ·
+  <a href="#what-is-not-done-or-not-tested">What is not done</a> ·
+  <a href="TODO.md">Playtest notes</a>
+</p>
 
-1. Make sure **Ollama** is running — look for its tray icon, or run `ollama list`.
-2. Double-click **`start.bat`** (richer model) or **`start-fast.bat`** (faster model).
-3. When the window shows `VITE ready`, open **<http://localhost:5173>** and play.
+<p align="center">
+  <b>5</b> character paths · <b>7</b> attributes · <b>8</b> action verbs · <b>2</b> local AI models · <b>3</b> days to build
+</p>
 
-Stop by closing that window (or Ctrl+C). See **Run it** for the terminal equivalent and
-**Faster first turn** to skip the one-time model warm-up delay.
+<p align="center">
+  <img src="docs/media/gameplay.gif" width="100%" alt="A new gladiator named Marcus Varro asks the lanista to put him in today's games. The turn is sent, the model's wait is cut, and the dice lines and the lanista's answer appear. Health, energy, coin and the seven attributes are in the sidebar.">
+</p>
+<p align="center">
+  <img src="docs/media/shot-2-opening.png" width="32%" alt="The opening scene on the training sands of a gladiator school. Under the story are the verb buttons: Attack, Go, Talk, Examine, Take, Pay, Rest and Other.">
+  <img src="docs/media/shot-8-dice.png" width="32%" alt="A Talk turn to persuade the lanista. A Strength check against 14 rolled 20, a success. A Charisma check against 14 rolled 8, a failure.">
+  <img src="docs/media/shot-6-map.png" width="32%" alt="The map of Rome on a scroll, with the player's place marked at the Ludus Magnus.">
+</p>
 
-## How it works
+I designed and playtested it; Claude Code wrote the code. It was built in 3 days, 15 to 17 June 2026, in
+TypeScript with React, Express and Ollama.
 
-- **Game engine (TypeScript)** owns all numbers: HP, gold, reputation, inventory,
-  and the dice. The AI cannot fudge outcomes — when an action is uncertain, the
-  engine rolls the dice and hands the result back for the AI to narrate.
-- **Character creation uses SPECIAL, reskinned for Rome.** Build a character with a
-  name, age, ancestry, appearance, and a custom background; take one of five paths or
-  a fully custom one; and distribute seven attributes — *Vires, Sensus, Vigor,
-  Dignitas, Ingenium, Celeritas, Fortuna* (a Rome-flavored take on Fallout's SPECIAL)
-  — from a baseline spread plus a point pool (each 1–10). Pick up to two special
-  abilities (small, code-applied trait effects), with a **Dev mode** for setting stats
-  by hand and writing a free-text ability. Attributes feed the d20 checks and
-  Endurance (Vigor) sets both your starting HP and your **stamina**; the engine still
-  owns every number. All of this is defined once in `shared/special.ts`.
-- **AI Game Master** is a local model served by [Ollama](https://ollama.com),
-  reached through a small `LLMClient` interface (`server/src/llm.ts`) so you can
-  later swap in a free hosted tier or a paid API without touching game logic.
-- **You drive each turn with an explicit VERB.** Rather than typing free prose the AI
-  has to interpret, you pick the action — **Attack · Go · Talk · Examine · Take · Pay ·
-  Rest** (plus **Other** for anything off the menu) — then name its object ("Attack" →
-  *whom?*, "Go" → *where?*). Each verb maps 1:1 to an engine action
-  (`shared/types.ts` → `VERB_INTENT` in `server/src/turn.ts`), so the engine never has
-  to *guess* what you meant — the cause of misread combat or bribery is gone. Under the
-  hood a turn runs in up to three stages (`server/src/gm.ts`): the model lists the dice
-  checks an action needs (A → engine rolls), proposes mechanical effects for a free-form
-  action (B → engine applies), then narrates the result (C, streamed). **Travel, rest,
-  paid services, and combat are resolved by the engine itself** and skip stage B
-  entirely, so the model can never forget to spend your coin, advance the day, or let a
-  foe forget to strike back.
-- **You stay the author of your own choices.** Your *verb* tells the engine how far you
-  commit: **Talk**, **Examine**, and the like are *exploratory* — approaching, looking,
-  or asking never spends your gold or alters your pack — while **Attack**, **Pay**, and
-  **Take** are *committal*. The engine enforces this in code (`applyResolution` in
-  `server/src/turn.ts`): on an exploratory turn it refuses to buy, loot, or hand over
-  anything, so the AI can't railroad you into a transaction you never chose. And the verb
-  bar is **contextual** — in a fight it offers only **Attack / Flee** (with Examine and
-  Other); on the road, **Press on / Make camp / Turn back** — so the moves on offer always
-  match the situation, with no stale or impossible options to wade through.
-- **A simulated world the engine owns, not the AI.** Real places — the Subura, Ostia,
-  Carthage, the Rhine — and real time and stamina are the engine's to keep. **Travel**
-  plays out *stepwise* across the map: a check, a stretch of time, and stamina spent each
-  leg, with the choice to press on, make camp, or turn back — so distance and danger
-  matter and you can never teleport. **Resting** turns the day over and restores you;
-  **services** (a room for the night, a meal, the baths, a bribe, sea passage) cost real
-  coin the engine deducts from a price table — no more free lodging. A **stamina** vital
-  (from Vigor, like HP) drains as you act and forces you to rest, and an exhausted body
-  rolls worse. And your **standing is enforced in code**: an enslaved gladiator is bound
-  to the ludus and *cannot* simply walk out — the guards turn you back, and your only
-  roads to freedom are manumission or escape (`server/src/actions.ts`).
-- **Inventory, equipment, and a character sheet.** A **📜 Character** button opens a
-  full wax-tablet sheet — your identity and backstory, vitals and XP, attributes,
-  traits, and gear. Items carry weight and equip slots, derived in code from a curated
-  catalog (`shared/items.ts`) with a keyword fallback for anything the AI invents —
-  so the model can *name* items but never sets their stats. Equipping a weapon or armor
-  feeds your **effective attributes**, your **Armor** (which softens incoming wounds),
-  and your **Weapon damage**, while a Vires-based **carry limit** caps what you can haul.
-  Equipping is itself a narrated action that costs a turn, so you can't silently re-arm
-  in the middle of a fight.
-- **Two-sided, engine-owned combat.** When you attack, the engine runs the fight: it rolls
-  **initiative** for you (from Celeritas) and each foe — faster foes strike first — resolves
-  each round's hits with your weapon damage and armor on *both* sides, and tracks every foe's
-  **HP**. Foes aren't a fixed bestiary: each is *composed* from parts — species, origin, rank,
-  role, and **gear drawn from the same catalog you use** (`shared/enemies.ts`, `shared/items.ts`)
-  — so a "legionary" is *human · Roman · regular · gladius · lorica/scutum/galea · soldier*, and
-  you can face "a veteran Gaulish spearman" with no special-cased entry. Defeat a foe and the
-  fallen **drop their gear** for you to take; or **break away and flee**. Like travel and rest,
-  it's all resolved in code (`resolveAttack` in `server/src/actions.ts`) — the model only names
-  the foe and narrates.
-- **Maps are derived from the story, not authored by the AI.** Your free-form
-  location is matched to a known landmark (`shared/mapData.ts`) to drop a
-  *you-are-here* marker on the world / Rome images, and a deterministic, seeded
-  **ASCII** local map (`server/src/mapGen.ts`) is themed by the kind of place
-  you're in and grows in chunks as the story moves you around. Those same landmarks
-  carry a thumbnail of real Roman knowledge — what each place is and which services it
-  offers — fed to the GM each turn so its world stays plausible (no inns on the Forum).
-- **A Journal that writes itself.** A **📖 Journal** button opens a log the engine
-  keeps for you: every **place you visit** and every **named NPC you meet** — with
-  where and when you first crossed paths — recorded deterministically from state the
-  engine already owns (`recordScene` in `server/src/turn.ts`), so the AI only *names*
-  people and places and never decides what's logged. Your journey is chronicled **one
-  short paragraph per in-game day**, written by the model when the day turns and stored
-  for good (`recordDay` in `server/src/journal.ts`) — so the Journal opens instantly,
-  with no waiting. The day in progress shows a one-line *state of affairs*, and you page
-  back through earlier days with arrows. A sidebar **In this scene** panel tracks who is
-  present with you right now. (NPC presence is the model's best effort, like the map —
-  advisory color, never a mechanical gate.)
+## What is in it
 
-## Prerequisites
+- **Character creation:** a name, age, ancestry, looks and a backstory; one of five paths (gladiator, senator,
+  legionary, merchant, freedman) or your own; seven attributes with Roman names, after Fallout's SPECIAL; up to
+  two special abilities.
+- **Verb buttons:** Attack, Go, Talk, Examine, Take, Pay, Rest, and Other for anything else. In a fight the row
+  changes to Attack and Flee, and on the road to Press on, Make camp and Turn back.
+- **Fights run by the code:** initiative, hits, armour and health on both sides. Foes are put together from parts
+  (species, origin, rank, gear, role), and the fallen drop their gear.
+- **A world the code keeps:** travel in stages that cost time and energy, rest that turns the day, paid services
+  from a price table, and an enslaved gladiator who cannot walk out of the school.
+- **A character sheet** with equipment that changes your attributes, armour and how much you can carry.
+- **A journal** of the places you visited and the people you met, with one short paragraph for each day.
+- **Maps:** the map of Rome and of the Roman world with a you-are-here marker, and a small text map of where you
+  stand.
 
-1. Install **Ollama**: <https://ollama.com> (already installed if you set this up
-   via the build steps).
-2. Pull the default model (richer narration):
-   ```
-   ollama pull qwen2.5:14b
-   ```
-   For a faster, fully-in-VRAM option, pull `ollama pull llama3.1:8b` and set
-   `GM_MODEL=llama3.1:8b`.
-3. Node.js 20+.
+## How a turn works
+
+The model writes the story, and the code rolls the dice and changes the numbers.
+
+1. You pick a verb and type its object, for example Talk: "Gaius the lanista, about today's games".
+2. The model lists the checks the action needs. The code rolls them and shows the dice.
+3. For an action under Other, the model proposes what changes (coin, items, place), and the code accepts only what
+   the rules allow. Travel, rest, paid services and fights skip this step: the code resolves them itself.
+4. The model narrates the result, and the story streams in word by word.
+
+Each verb maps to one action in the code, so the model never has to guess whether you meant to fight or to pay.
+An exploratory verb such as Talk or Examine cannot spend your coin or change your pack.
+
+## Built with AI
+
+I decided what the game is and how it plays, played it and chose what changed next. Claude Code, an AI coding
+agent, wrote the code.
+
+**The numbers.** Read from Claude Code's chat logs with [ccusage](https://github.com/ccusage/ccusage) 20.0.46.
+
+| | |
+|---|---|
+| Claude Code chats in the logs | 3 (15 prompts), on 16 and 17 June 2026 |
+| Models | Opus 4.8, with Haiku 4.5 inside two of the chats |
+| Cost at API prices (an estimate by ccusage, not a bill) | $76.46 |
+
+The repository has 18 commits and 6,960 lines of TypeScript in 35 files. The logs do not cover all the work:
+nothing is logged for 15 June, the day of 9 of the 18 commits, or for the chat that built the world simulation
+early on 16 June.
+
+**How a change was made**, from the chat of 17 June:
+
+1. **Playtest.** Claude Code started the game and I played it.
+2. **Findings.** My notes went into [TODO.md](TODO.md), each with its cause found in the code and the save file.
+3. **The next change.** I picked the finding behind several others: the model misread typed actions, so a fight
+   or a bribe could go wrong. The fix was the verb buttons, so the player says what they mean.
+4. **Build and check.** Claude Code built it on a branch, played it against the model (an attack on a guard
+   opened a real fight, and Flee ended it) and checked that both halves compile.
+5. **Merge.** It went into `main` as pull request #5.
+
+On 16 June, when Claude Code started on a list of fixed enemies, I stopped it and asked for foes put together from
+parts.
+
+## What was measured
+
+Turn times on one PC with an RTX 4060 (8 GB), on 7 December 2026, by a script that plays through the game's own
+API. Each model ran 10 turns in one game (Talk 3, Examine 3, Go 2, Rest 1, Other 1), timed from the request to the
+last word.
+
+| | Qwen2.5 14B (the default) | Llama 3.1 8B (`start-fast.bat`) |
+|---|---|---|
+| Opening scene, model not loaded | 43.8 s | 32.3 s |
+| Opening scene, model loaded | 33.8 s | 10.1 s |
+| Turn, median (fastest to slowest) | 34.0 s (25.5 to 62.1) | 12.5 s (9.4 to 21.1) |
+| First word of a turn, median | 11.8 s | 6.2 s |
+| Turns finished | 10 of 10 | 10 of 10 |
+
+The 14B model fits only partly in 8 GB of video memory, and the rest runs on the CPU. One run per model, so the
+spread between runs is not known.
+
+## What is not done or not tested
+
+- There are no automated tests. The only check is the TypeScript compiler on both halves.
+- 11 findings of the first playtest are open in [TODO.md](TODO.md), beside 10 planned features. Among them: the ancestry list takes any text,
+  an enslaved background is marked free, the starting kit is not equipped, gold can change without a message,
+  guards keep "approaching", and the map marker can sit in the wrong place.
+- The story does not always follow the dice. In recordings of December 2026 the lanista agreed after a failed
+  Charisma check, and the story ended a sparring bout while the sidebar still showed the fight. A Talk once rolled
+  a Strength check.
+- The game shows only the two maps from `art/`. The 25 loading screens and the logo are not used in it.
+- It has run on one Windows PC only.
+
+## Where things are
+
+| Path | What it holds |
+|---|---|
+| [shared/](shared/) | the rules both halves use: attributes, items, enemies, prices, places on the map |
+| [server/src/](server/src/) | the game master: the turn's stages, the code that resolves travel, rest, services and fights, saves, the link to Ollama |
+| [client/src/](client/src/) | the screens: character creation, the story, the sidebar, the character sheet, the journal, the maps |
+| [art/](art/) | the two maps the game shows, the logo and 25 loading screens |
+| [docs/media/](docs/media/) | the pictures on this page |
+| [TODO.md](TODO.md) | the playtest findings and the backlog |
+| `start.bat`, `start-fast.bat` | start the game on Windows with the default or the faster model |
 
 ## Run it
 
-**Easiest (Windows):** double-click **`start.bat`** (default model) or **`start-fast.bat`**
-(faster `llama3.1:8b`). Leave the window open and go to <http://localhost:5173>.
+<details>
+<summary><strong>What you need and the commands</strong></summary>
 
-**Or from a terminal in this folder:**
+<br>
 
-```
-npm install          # first time only — installs server + client workspaces
-npm run dev          # starts the server (:3001) and the client (:5173)
-```
-
-Then open <http://localhost:5173>. Stop with Ctrl+C (or by closing the window).
-
-Make sure **Ollama is running** first (it usually auto-starts; look for its icon in the
-system tray, or run `ollama list` to confirm).
-
-## Faster first turn (skip the model warm-up)
-
-The slow part of a session is the *first* turn, when Ollama loads the model into memory
-(~30–45s for `qwen2.5:14b`; less for `llama3.1:8b`). Every turn after that is fast, because
-Ollama keeps the model loaded — by default for 5 minutes after the last request. Two ways
-to make the next session start fast:
-
-- **Pre-warm it** right before you play: `ollama run qwen2.5:14b "warm up"` (it loads the
-  model and replies; type `/bye` to exit). Your first in-game turn is then instant.
-- **Keep it loaded longer:** set the Windows environment variable `OLLAMA_KEEP_ALIVE` to
-  `30m` (or `-1` to keep it resident until Ollama restarts), then restart Ollama. The model
-  stays in memory between sessions, so there's no warm-up next time.
-
-For the lowest latency overall, launch with **`start-fast.bat`** (`llama3.1:8b`).
-
-## Fast start for a new dev session
-
-Shortcuts so the next session (human or AI) can get productive quickly:
-
-- **Dev server is pre-configured.** `.claude/launch.json` defines a `roma` config
-  that runs `npm run dev` on port 5173 (it boots both the API on `:3001` and the
-  client). Start that instead of hand-rolling a command — e.g. the preview tool's
-  `preview_start` with name `roma`.
-- **Verify the UI without the model.** Starting a *new* game needs Ollama (the
-  opening scene is three LLM calls, ~30–45s on `qwen2.5:14b`). To check UI/map
-  changes fast, **resume an existing save** instead: `GET /api/game/:id` rebuilds
-  map state with no LLM, so set `localStorage['roma-rpg-game-id']` to any id found
-  in `server/saves/` and reload.
-- **Type-check both workspaces** (no emit, no Ollama needed):
-  ```
-  npx tsc --noEmit -p server/tsconfig.json
-  npx tsc --noEmit -p client/tsconfig.json
-  ```
-- **Models already pulled:** `qwen2.5:14b` (default, richer) and `llama3.1:8b`
-  (faster). The server logs the active model on boot and serves `GET /api/health`.
-
-## Configuration (env vars)
-
-- `GM_MODEL` — Ollama model tag (default `qwen2.5:14b`; `llama3.1:8b` for speed).
-- `GM_NUM_CTX` — model context window in tokens (default `8192`). Big enough to hold
-  the system prompt, current state, recent turns, and the running summary without
-  silently truncating (Ollama's own default is much smaller); lower it only if VRAM
-  is tight.
-- `OLLAMA_HOST` — Ollama base URL (default `http://127.0.0.1:11434`).
-- `SERVER_PORT` — API server port (default `3001`).
-
-## Project layout
+1. Install [Ollama](https://ollama.com) and pull a model: `ollama pull qwen2.5:14b` (9.0 GB, the default) or
+   `ollama pull llama3.1:8b` (4.9 GB, faster).
+2. Install Node.js 20 or newer.
+3. In this folder:
 
 ```
-shared/
-  types.ts           Types shared by client and server
-  special.ts         SPECIAL attributes (Roman names), abilities, balance + validation (HP + stamina)
-  items.ts           Item catalog + keyword fallback → equip slots, weight, armor, damage, carry
-  combat.ts          softenDamage — armor mitigation shared by player and foes
-  enemies.ts         Enemy composition (species/origin/rank/role + catalog gear) → stats; presets + name overlay
-  economy.ts         Service price table (lodging, food, passage…) + free-text → service matcher
-  mapData.ts         Map landmark anchors + Roman lore/services + location matcher + travel distances
-server/src/
-  llm.ts             LLMClient interface + Ollama implementation
-  systemPrompt.ts    GM system prompt + per-turn context builder
-  turn.ts            Forced-JSON schemas (checks + intent), dice rolling, effect application
-  gm.ts              The GM engine: three-stage turn (checks → effects → narration)
-  actions.ts         Engine-owned resolvers: travel, rest, paid services, and combat/loot (composed foes, initiative, gear drops)
-  gameState.ts       Archetype presets (kit/hook/status) + character/state factory
-  history.ts         Narrative windowing + summarization
-  journal.ts         Per-day journal recap, written at day's end (places/NPCs are in turn.ts)
-  mapGen.ts          Deterministic, seeded ASCII chunk generation (per-theme)
-  mapEngine.ts       Derives world/local map state from the location each turn
-  persistence.ts     JSON save files (+ migration of older saves on load)
-  index.ts           Express server + SSE
-client/src/          Vite + React + Tailwind UI
-  components/
-    CharacterCreation.tsx  Creation flow: identity, SPECIAL allocator, abilities
-    CharacterSheet.tsx     In-game sheet (wax-tablet modal): identity, vitals/XP, combat, attributes, equip
-    StatsPanel.tsx   In-game sidebar panel (HP, gold, armor, carry, attributes, traits) + active-enemy HP bars & spoils
-    ScenePanel.tsx   In-game sidebar panel: the NPCs present in the scene right now
-    Journal.tsx      Journal modal: per-day recaps (arrow navigation), places visited, people met
-    LocalMap.tsx     Persistent ASCII minimap panel
-    MapOverlay.tsx   World/Rome image map with you-are-here marker + zoom
+npm install
+npm run dev
 ```
 
-Saved games live in `server/saves/` (gitignored). The browser remembers your
-current game id in `localStorage`.
+4. Open <http://localhost:5173>. The API runs on port 3001.
+
+On Windows, after `npm install`, `start.bat` or `start-fast.bat` starts the game with the default or the faster
+model. Settings, by
+environment variable: `GM_MODEL` (the Ollama model, default `qwen2.5:14b`), `GM_NUM_CTX` (the model's context,
+default 8192), `OLLAMA_HOST` (default `http://127.0.0.1:11434`), `SERVER_PORT` (default 3001). Saved games are in
+`server/saves/`. To check the code without the model:
+`npx tsc --noEmit -p server/tsconfig.json` and `npx tsc --noEmit -p client/tsconfig.json`.
+
+</details>
+
+## Credits
+
+- **Ianis Tutunaru:** the design and the playtests; the 25 loading screens, made with Midjourney.
+- **Claude Code** (Anthropic): the code.
+- **Logo and the three maps:** made with ChatGPT's image generator.
+- **AI models:** Qwen2.5 14B (Apache 2.0) and Llama 3.1 8B (Llama 3.1 Community License), run by
+  [Ollama](https://github.com/ollama/ollama) (MIT). Ollama downloads them; they are not in this repository.
+- **Libraries:** React, Express, Vite, Tailwind CSS, nanoid and the ollama package (MIT), TypeScript (Apache 2.0).
+  npm installs them.
+- **Fonts:** Cinzel and EB Garamond (SIL Open Font License), from Google Fonts.
+- **Attributes:** a Roman version of Fallout's SPECIAL.
+- **Trailer music:** "Cantus Firmus Monks" by Doug Maxwell, Media Right Productions, from the YouTube Audio
+  Library. The dice sound is my own recording.
+
+The code is under the GPL 3.0 licence: [LICENSE](LICENSE). The libraries, the models and the fonts keep their own
+licences.
